@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>📘 دفتر الدراسة الذكي | قلم + رسم + نصوص + تصدير</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #2d2d2d;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 8px;
+            touch-action: manipulation; /* منع التكبير والتحريك الخاطئ */
+        }
+
+        .tablet-container {
+            max-width: 1300px;
+            width: 100%;
+            background: #1e1e1e;
+            border-radius: 32px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            border: 2px solid #444;
+        }
+
+        /* شريط الأدوات الرئيسي */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #2c2c2c;
+            padding: 15px 20px;
+            border-radius: 60px;
+            margin-bottom: 20px;
+            justify-content: center;
+            border: 1px solid #555;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .tool-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #3a3a3a;
+            padding: 8px 15px;
+            border-radius: 40px;
+            align-items: center;
+            border: 1px solid #666;
+        }
+
+        .tool-btn {
+            background: #4a4a4a;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+            touch-action: manipulation;
+            font-weight: bold;
+            border: 1px solid #777;
+        }
+
+        .tool-btn.active {
+            background: #ffb74d;
+            color: #1e1e1e;
+            transform: scale(1.1);
+            border-color: #ffa000;
+            box-shadow: 0 0 15px #ffb74d;
+        }
+
+        .tool-btn.small {
+            width: 45px;
+            height: 45px;
+            font-size: 1.3rem;
+        }
+
+        .tool-btn:hover {
+            background: #666;
+        }
+
+        .color-picker {
+            width: 55px;
+            height: 55px;
+            border-radius: 50%;
+            border: 3px solid white;
+            cursor: pointer;
+            background: transparent;
+            padding: 0;
+        }
+
+        input[type="range"] {
+            width: 120px;
+            height: 8px;
+            border-radius: 10px;
+            background: #555;
+            -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 25px;
+            height: 25px;
+            background: #ffb74d;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+        }
+
+        .font-controls {
+            display: flex;
+            gap: 5px;
+            background: #3a3a3a;
+            padding: 5px 10px;
+            border-radius: 40px;
+            align-items: center;
+        }
+        .font-controls select, .font-controls input {
+            background: #2c2c2c;
+            color: white;
+            border: 1px solid #777;
+            padding: 10px;
+            border-radius: 30px;
+            font-size: 1rem;
+        }
+
+        /* منطقة الرسم (الورقة) */
+        .paper-container {
+            position: relative;
+            width: 100%;
+            background: #e8e4d9; /* لون ورق قديم */
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 2px #aa9987, 0 10px 20px rgba(0,0,0,0.5);
+            aspect-ratio: 3 / 4; /* نسبة قريبة من A4 */
+            max-height: 80vh;
+            border: 8px solid #8b7a66;
+            touch-action: none; /* منع التمرير أثناء الرسم */
+        }
+
+        /* طبقة خلفية مسطرة (شبكة خطوط) */
+        .lined-paper {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(180, 200, 255, 0.3) 0px,
+                rgba(180, 200, 255, 0.3) 2px,
+                transparent 2px,
+                transparent 30px
+            );
+            pointer-events: none; /* النقر ينفذ للكنفاس */
+            z-index: 1;
+            border-radius: 16px;
+        }
+
+        /* خط هامش جانبي */
+        .lined-paper::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 50px;
+            height: 100%;
+            width: 2px;
+            background: rgba(255, 140, 140, 0.5);
+        }
+
+        .canvas-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 2;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        #mainCanvas {
+            background: transparent; /* الشفافية تظهر الخلفية المسطرة */
+        }
+
+        #overlayCanvas {
+            pointer-events: none; /* نستخدمها فقط للمعاينة, الأحداث على mainCanvas */
+            z-index: 3;
+        }
+
+        /* نعيد توجيه الأحداث إلى mainCanvas */
+        .paper-container canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* طبقة شفافة لاستقبال أحداث القلم/اللمس (نستخدم mainCanvas لذلك) */
+        /* شريط الحالة */
+        .status-bar {
+            margin-top: 15px;
+            color: #ccc;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.1rem;
+            background: #2c2c2c;
+            padding: 10px 20px;
+            border-radius: 40px;
+            border: 1px solid #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="tablet-container">
+        <!-- شريط الأدوات الكامل -->
+        <div class="toolbar">
+            <!-- مجموعة أدوات الرسم -->
+            <div class="tool-group">
+                <button class="tool-btn" id="toolPen" title="قلم (للرسم الحر)">🖊️</button>
+                <button class="tool-btn" id="toolEraser" title="ممحاة">🧽</button>
+                <button class="tool-btn" id="toolRect" title="مستطيل">⬜</button>
+                <button class="tool-btn" id="toolCircle" title="دائرة">⚪</button>
+                <button class="tool-btn" id="toolLine" title="خط">📏</button>
+                <button class="tool-btn" id="toolText" title="نص (اضغط على الورقة)">🔤</button>
+            </div>
+
+            <!-- خصائص القلم -->
+            <div class="tool-group">
+                <input type="color" id="colorPicker" class="color-picker" value="#000000" title="لون القلم">
+                <input type="range" id="brushSize" min="1" max="30" value="3" title="سُمك القلم">
+                <span style="color:white; min-width:40px;">⚪<span id="sizeValue">3</span></span>
+            </div>
+
+            <!-- خصائص النص -->
+            <div class="tool-group font-controls">
+                <select id="fontFamily">
+                    <option value="Arial">Arial</option>
+                    <option value="'Segoe UI'">Segoe UI</option>
+                    <option value="'Courier New'">Courier</option>
+                    <option value="'Traditional Arabic'">عربي</option>
+                </select>
+                <input type="number" id="fontSize" value="24" min="8" max="72" style="width:70px;">px
+            </div>
+
+            <!-- الإجراءات -->
+            <div class="tool-group">
+                <button class="tool-btn small" id="undoBtn" title="تراجع">↩️</button>
+                <button class="tool-btn small" id="redoBtn" title="إعادة">↪️</button>
+                <button class="tool-btn small" id="clearBtn" title="مسح الكل">🗑️</button>
+                <button class="tool-btn small" id="saveImgBtn" title="حفظ كصورة">🖼️</button>
+                <button class="tool-btn small" id="savePdfBtn" title="حفظ كـ PDF (طباعة)">📄</button>
+            </div>
+        </div>
+
+        <!-- منطقة الورقة -->
+        <div class="paper-container" id="paperContainer">
+            <div class="lined-paper"></div>
+            <canvas id="mainCanvas" class="canvas-layer"></canvas>
+            <canvas id="overlayCanvas" class="canvas-layer"></canvas>
+        </div>
+
+        <!-- شريط الحالة والمعلومات -->
+        <div class="status-bar">
+            <span id="currentTool">🖊️ جاري الكتابة</span>
+            <span>✨ دعم القلم (الضغط) | لمس | تصدير</span>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---- عناصر الصفحة ----
+            const mainCanvas = document.getElementById('mainCanvas');
+            const overlayCanvas = document.getElementById('overlayCanvas');
+            const paperContainer = document.getElementById('paperContainer');
+            const ctxMain = mainCanvas.getContext('2d');
+            const ctxOverlay = overlayCanvas.getContext('2d');
+
+            // أدوات
+            const toolPen = document.getElementById('toolPen');
+            const toolEraser = document.getElementById('toolEraser');
+            const toolRect = document.getElementById('toolRect');
+            const toolCircle = document.getElementById('toolCircle');
+            const toolLine = document.getElementById('toolLine');
+            const toolText = document.getElementById('toolText');
+            const colorPicker = document.getElementById('colorPicker');
+            const brushSize = document.getElementById('brushSize');
+            const sizeValue = document.getElementById('sizeValue');
+            const fontFamily = document.getElementById('fontFamily');
+            const fontSize = document.getElementById('fontSize');
+            const undoBtn = document.getElementById('undoBtn');
+            const redoBtn = document.getElementById('redoBtn');
+            const clearBtn = document.getElementById('clearBtn');
+            const saveImgBtn = document.getElementById('saveImgBtn');
+            const savePdfBtn = document.getElementById('savePdfBtn');
+            const currentToolSpan = document.getElementById('currentTool');
+
+            // ---- إعدادات الحجم الثابت للكنفاس (جودة عالية) ----
+            const CANVAS_WIDTH = 1500;   // عرض عالي الدقة
+            const CANVAS_HEIGHT = 2000;   // ارتفاع (نسبة 3:4)
+            mainCanvas.width = CANVAS_WIDTH;
+            mainCanvas.height = CANVAS_HEIGHT;
+            overlayCanvas.width = CANVAS_WIDTH;
+            overlayCanvas.height = CANVAS_HEIGHT;
+
+            // تعيين خلفية شفافة (الورقة خلفية CSS)
+            ctxMain.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            ctxOverlay.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // ---- متغيرات الحالة ----
+            let currentTool = 'pen'; // pen, eraser, rect, circle, line, text
+            let drawing = false;
+            let lastX = 0, lastY = 0;
+            let startX = 0, startY = 0; // للأشكال
+            let penColor = '#000000';
+            let penWidth = 3;
+            let selectedFontFamily = 'Arial';
+            let selectedFontSize = 24;
+
+            // دعم القلم (الضغط)
+            let supportsPressure = false;
+
+            // تراجع / إعادة
+            const undoStack = [];
+            const redoStack = [];
+            const MAX_STACK = 30;
+
+            // حفظ حالة أولية
+            function saveInitialState() {
+                const imageData = ctxMain.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                undoStack.push(imageData);
+            }
+            saveInitialState();
+
+            // حفظ حالة للتراجع
+            function pushToUndo() {
+                if (undoStack.length >= MAX_STACK) undoStack.shift();
+                const imageData = ctxMain.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                undoStack.push(imageData);
+                redoStack.length = 0; // تفريغ إعادة
+            }
+
+            // تراجع
+            function undo() {
+                if (undoStack.length <= 1) return; // على الأقل الحالة الأولى
+                const current = undoStack.pop();
+                redoStack.push(current);
+                const prev = undoStack[undoStack.length - 1];
+                ctxMain.putImageData(prev, 0, 0);
+            }
+
+            // إعادة
+            function redo() {
+                if (redoStack.length === 0) return;
+                const next = redoStack.pop();
+                undoStack.push(next);
+                ctxMain.putImageData(next, 0, 0);
+            }
+
+            // ---- تحويل إحداثيات الحدث إلى إحداثيات الكنفاس ----
+            function getCanvasCoords(e) {
+                const rect = mainCanvas.getBoundingClientRect();
+                const scaleX = mainCanvas.width / rect.width;
+                const scaleY = mainCanvas.height / rect.height;
+
+                let clientX, clientY;
+                if (e.touches) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                const x = (clientX - rect.left) * scaleX;
+                const y = (clientY - rect.top) * scaleY;
+                return { x: Math.max(0, Math.min(mainCanvas.width, x)), y: Math.max(0, Math.min(mainCanvas.height, y)) };
+            }
+
+            // ---- إعدادات الرسم ----
+            function setDrawingStyle(context, isEraser = false) {
+                if (isEraser) {
+                    context.globalCompositeOperation = 'destination-out';
+                    context.strokeStyle = 'rgba(0,0,0,1)'; // أي لون
+                    context.lineWidth = penWidth;
+                } else {
+                    context.globalCompositeOperation = 'source-over';
+                    context.strokeStyle = penColor;
+                    context.lineWidth = penWidth;
+                }
+                context.lineCap = 'round';
+                context.lineJoin = 'round';
+            }
+
+            // ---- الرسم الحر (قلم / ممحاة) ----
+            function startFreehand(e) {
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                lastX = coords.x;
+                lastY = coords.y;
+                drawing = true;
+
+                // بداية المسار
+                ctxMain.beginPath();
+                ctxMain.moveTo(lastX, lastY);
+
+                // ضغط القلم (إذا كان موجوداً)
+                if (e.pressure !== undefined && e.pressure > 0) {
+                    supportsPressure = true;
+                    const pressureFactor = e.pressure; // 0..1
+                    ctxMain.lineWidth = penWidth * (0.5 + pressureFactor * 0.8); // يتغير حسب الضغط
+                } else {
+                    ctxMain.lineWidth = penWidth;
+                }
+
+                setDrawingStyle(ctxMain, currentTool === 'eraser');
+            }
+
+            function drawFreehand(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                const x = coords.x, y = coords.y;
+
+                if (e.pressure !== undefined && e.pressure > 0) {
+                    ctxMain.lineWidth = penWidth * (0.5 + e.pressure * 0.8);
+                }
+
+                ctxMain.lineTo(x, y);
+                ctxMain.stroke();
+                ctxMain.beginPath();
+                ctxMain.moveTo(x, y);
+
+                lastX = x;
+                lastY = y;
+            }
+
+            function endFreehand(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                drawing = false;
+                ctxMain.closePath();
+                pushToUndo(); // حفظ بعد الرسم
+            }
+
+            // ---- أدوات الأشكال (تستخدم overlayCanvas للمعاينة) ----
+            function startShape(e) {
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                startX = coords.x;
+                startY = coords.y;
+                drawing = true;
+                // مسح overlay
+                ctxOverlay.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            }
+
+            function drawShape(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                const curX = coords.x, curY = coords.y;
+
+                // مسح overlay
+                ctxOverlay.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                ctxOverlay.globalCompositeOperation = 'source-over';
+                ctxOverlay.strokeStyle = penColor;
+                ctxOverlay.lineWidth = penWidth;
+                ctxOverlay.lineCap = 'round';
+
+                // رسم الشكل المؤقت
+                if (currentTool === 'rect') {
+                    ctxOverlay.strokeRect(startX, startY, curX - startX, curY - startY);
+                } else if (currentTool === 'circle') {
+                    const radius = Math.hypot(curX - startX, curY - startY) / 2;
+                    const centerX = (startX + curX) / 2;
+                    const centerY = (startY + curY) / 2;
+                    ctxOverlay.beginPath();
+                    ctxOverlay.ellipse(centerX, centerY, Math.abs(radius), Math.abs(radius), 0, 0, 2 * Math.PI);
+                    ctxOverlay.stroke();
+                } else if (currentTool === 'line') {
+                    ctxOverlay.beginPath();
+                    ctxOverlay.moveTo(startX, startY);
+                    ctxOverlay.lineTo(curX, curY);
+                    ctxOverlay.stroke();
+                }
+            }
+
+            function endShape(e) {
+                if (!drawing) return;
+                e.preventDefault();
+                drawing = false;
+                const coords = getCanvasCoords(e);
+                const endX = coords.x, endY = coords.y;
+
+                // رسم الشكل النهائي على mainCanvas
+                ctxMain.globalCompositeOperation = 'source-over';
+                ctxMain.strokeStyle = penColor;
+                ctxMain.lineWidth = penWidth;
+                ctxMain.lineCap = 'round';
+
+                if (currentTool === 'rect') {
+                    ctxMain.strokeRect(startX, startY, endX - startX, endY - startY);
+                } else if (currentTool === 'circle') {
+                    const radius = Math.hypot(endX - startX, endY - startY) / 2;
+                    const centerX = (startX + endX) / 2;
+                    const centerY = (startY + endY) / 2;
+                    ctxMain.beginPath();
+                    ctxMain.ellipse(centerX, centerY, Math.abs(radius), Math.abs(radius), 0, 0, 2 * Math.PI);
+                    ctxMain.stroke();
+                } else if (currentTool === 'line') {
+                    ctxMain.beginPath();
+                    ctxMain.moveTo(startX, startY);
+                    ctxMain.lineTo(endX, endY);
+                    ctxMain.stroke();
+                }
+
+                // مسح overlay
+                ctxOverlay.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                pushToUndo();
+            }
+
+            // ---- أداة النص ----
+            function addText(e) {
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                const text = prompt('أدخل النص الذي تريد كتابته:', 'نص');
+                if (text) {
+                    ctxMain.font = `${selectedFontSize}px ${selectedFontFamily}`;
+                    ctxMain.fillStyle = penColor;
+                    ctxMain.globalCompositeOperation = 'source-over';
+                    ctxMain.fillText(text, coords.x, coords.y);
+                    pushToUndo();
+                }
+            }
+
+            // ---- تبديل الأدوات ----
+            function setActiveTool(tool) {
+                currentTool = tool;
+                document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+                if (tool === 'pen') toolPen.classList.add('active');
+                else if (tool === 'eraser') toolEraser.classList.add('active');
+                else if (tool === 'rect') toolRect.classList.add('active');
+                else if (tool === 'circle') toolCircle.classList.add('active');
+                else if (tool === 'line') toolLine.classList.add('active');
+                else if (tool === 'text') toolText.classList.add('active');
+
+                let toolName = '🖊️ قلم';
+                if (tool === 'eraser') toolName = '🧽 ممحاة';
+                else if (tool === 'rect') toolName = '⬜ مستطيل';
+                else if (tool === 'circle') toolName = '⚪ دائرة';
+                else if (tool === 'line') toolName = '📏 خط';
+                else if (tool === 'text') toolName = '🔤 نص';
+                currentToolSpan.innerText = `✏️ ${toolName}`;
+            }
+
+            // ---- ربط الأحداث ----
+            function attachEvents() {
+                // توحيد الأحداث للقلم والماوس واللمس
+                const events = ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'pointercancel'];
+                events.forEach(evt => {
+                    mainCanvas.addEventListener(evt, (e) => {
+                        e.preventDefault(); // منع التمرير
+                        if (evt === 'pointerdown') {
+                            if (currentTool === 'pen' || currentTool === 'eraser') {
+                                startFreehand(e);
+                            } else if (currentTool === 'rect' || currentTool === 'circle' || currentTool === 'line') {
+                                startShape(e);
+                            } else if (currentTool === 'text') {
+                                addText(e);
+                            }
+                        } else if (evt === 'pointermove') {
+                            if (currentTool === 'pen' || currentTool === 'eraser') {
+                                drawFreehand(e);
+                            } else if (currentTool === 'rect' || currentTool === 'circle' || currentTool === 'line') {
+                                drawShape(e);
+                            }
+                        } else if (evt === 'pointerup' || evt === 'pointerleave' || evt === 'pointercancel') {
+                            if (currentTool === 'pen' || currentTool === 'eraser') {
+                                endFreehand(e);
+                            } else if (currentTool === 'rect' || currentTool === 'circle' || currentTool === 'line') {
+                                endShape(e);
+                            }
+                        }
+                    });
+                });
+
+                // منع القوائم المنبثقة على اللمس الطويل
+                mainCanvas.addEventListener('contextmenu', e => e.preventDefault());
+            }
+
+            // ---- أحداث شريط الأدوات ----
+            toolPen.addEventListener('click', () => setActiveTool('pen'));
+            toolEraser.addEventListener('click', () => setActiveTool('eraser'));
+            toolRect.addEventListener('click', () => setActiveTool('rect'));
+            toolCircle.addEventListener('click', () => setActiveTool('circle'));
+            toolLine.addEventListener('click', () => setActiveTool('line'));
+            toolText.addEventListener('click', () => setActiveTool('text'));
+
+            colorPicker.addEventListener('input', (e) => penColor = e.target.value);
+            brushSize.addEventListener('input', (e) => {
+                penWidth = parseInt(e.target.value);
+                sizeValue.innerText = penWidth;
+            });
+            fontFamily.addEventListener('change', (e) => selectedFontFamily = e.target.value);
+            fontSize.addEventListener('change', (e) => selectedFontSize = parseInt(e.target.value));
+
+            undoBtn.addEventListener('click', () => { undo(); });
+            redoBtn.addEventListener('click', () => { redo(); });
+
+            clearBtn.addEventListener('click', () => {
+                if (confirm('هل تريد مسح كل الرسومات؟')) {
+                    ctxMain.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    pushToUndo();
+                }
+            });
+
+            // حفظ كصورة
+            saveImgBtn.addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.download = 'ملاحظاتي.png';
+                link.href = mainCanvas.toDataURL('image/png');
+                link.click();
+            });
+
+            // حفظ كـ PDF (باستخدام الطباعة)
+            savePdfBtn.addEventListener('click', () => {
+                const dataUrl = mainCanvas.toDataURL('image/png');
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <html>
+                        <head><title>تصدير PDF</title></head>
+                        <body style="margin:0; display:flex; justify-content:center; align-items:center; height:100vh;">
+                            <img src="${dataUrl}" style="max-width:100%; max-height:100%; object-fit:contain;">
+                            <script>
+                                window.onload = () => { window.print(); window.close(); };
+                            <\/script>
+                        </body>
+                    </html>
+                `);
+                printWindow.document.close();
+            });
+
+            // حفظ تلقائي في localStorage (اختياري)
+            function autoSave() {
+                localStorage.setItem('studyNoteCanvas', mainCanvas.toDataURL());
+            }
+            setInterval(autoSave, 5000);
+
+            // استرجاع آخر جلسة
+            function loadLastSession() {
+                const saved = localStorage.getItem('studyNoteCanvas');
+                if (saved) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctxMain.drawImage(img, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                        pushToUndo(); // حفظ الحالة المسترجعة للتراجع
+                    };
+                    img.src = saved;
+                }
+            }
+            loadLastSession();
+
+            // تفعيل الأحداث
+            attachEvents();
+            setActiveTool('pen');
+        })();
+    </script>
+</body>
+</html>
